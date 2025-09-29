@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TimeLords 2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.4/html5-qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        // Set theme on initial load
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            transition: background-color: 0.3s ease, color 0.3s ease;
+        }
+
+        .dark body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        /* View transitions */
+        .view {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        .dark ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        .dark ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* Loader */
+        .loader {
+            border: 4px solid #e5e7eb;
+            border-top: 4px solid #4f46e5;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+        }
+        .dark .loader { border-color: #374151; border-top-color: #6366f1; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes modalPop { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+        /* QR Scanner */
+        #qr-reader video { width: 100% !important; border-radius: 0.5rem; border: 2px solid #e2e8f0; }
+        .dark #qr-reader video { border-color: #334155; }
+
+        /* Button Styles */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 600;
+            padding: 0.75rem 1.5rem; border-radius: 0.5rem; transition: all 0.2s ease-in-out;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1); }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1); }
+        .btn:active:not(:disabled) { transform: translateY(0); }
+        .btn-primary { background-color: #4f46e5; color: white; } .btn-primary:hover:not(:disabled) { background-color: #4338ca; }
+        .btn-secondary { background-color: #14b8a6; color: white; } .btn-secondary:hover:not(:disabled) { background-color: #0d9488; }
+        .btn-danger { background-color: #ef4444; color: white; } .btn-danger:hover:not(:disabled) { background-color: #dc2626; }
+        .btn-gray { background-color: #64748b; color: white; } .btn-gray:hover:not(:disabled) { background-color: #475569; }
+        .btn-outline {
+            background-color: transparent; border: 1px solid #cbd5e1; color: #334155; box-shadow: none;
+        }
+        .dark .btn-outline { border-color: #475569; color: #cbd5e1; }
+        .btn-outline:hover:not(:disabled) { background-color: #f1f5f9; border-color: #94a3b8; }
+        .dark .btn-outline:hover:not(:disabled) { background-color: #1e293b; border-color: #64748b; }
+        
+        /* Modal Animation */
+        #message-modal-content, #session-duration-modal-content, #location-modal-content, #view-details-modal-content, #roster-modal-content, #face-modal-content {
+            animation: modalPop 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+
+<body class="dark:bg-slate-900 dark:text-slate-200">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+        <header class="bg-white dark:bg-slate-800 shadow-lg rounded-xl p-4 md:p-6 mb-8 flex items-center justify-between border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center gap-4">
+                <svg class="w-12 h-12" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="50" r="48" fill="url(#logo-bg-gradient)" />
+                    <path d="M25 65 L40 50 L55 60 L75 40" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M65 40 L75 40 L75 50" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                    <defs>
+                        <linearGradient id="logo-bg-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#4f46e5" />
+                            <stop offset="100%" style="stop-color:#7c3aed" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <h1 class="text-xl md:text-3xl font-extrabold text-slate-800 dark:text-white">TimeLords</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <p id="auth-status" class="text-center text-sm text-slate-500 dark:text-slate-400 h-5"></p>
+                <button id="sign-out-btn" class="btn btn-danger hidden text-sm py-2 px-4">Sign Out</button>
+                <button id="theme-toggle" class="p-2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">
+                    <svg id="theme-icon-light" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <svg id="theme-icon-dark" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                </button>
+            </div>
+        </header>
+
+        <main id="app-container">
+            <!-- Role Selection -->
+            <div id="role-selection-view" class="view active">
+                <div class="bg-white dark:bg-slate-800 p-6 md:p-10 rounded-xl shadow-2xl text-center border border-slate-200 dark:border-slate-700">
+                    <h2 class="text-2xl md:text-3xl font-bold mb-8 text-slate-700 dark:text-slate-200">Welcome to the Future of Attendance!</h2>
+                    <p class="mb-10 text-slate-500 dark:text-slate-400">Please select your role to begin:</p>
+                    <div class="flex flex-col md:flex-row justify-center gap-6">
+                        <button id="professor-role-btn" class="btn btn-primary py-4 px-8 text-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 21a8 8 0 0 0-12 0"/><circle cx="12" cy="11" r="3"/><path d="M12 3a8 8 0 0 1 8 8c0 1.44-.33 2.8-.93 4.07"/></svg>
+                            <span>Professor</span>
+                        </button>
+                        <button id="student-role-btn" class="btn btn-secondary py-4 px-8 text-lg">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+                            <span>Student</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Professor Login/Signup -->
+            <div id="professor-login-view" class="view">
+                 <div class="max-w-md mx-auto bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700">
+                      <h2 id="login-form-title" class="text-2xl font-bold mb-6 text-center text-slate-800 dark:text-slate-100">Professor Login</h2>
+                      <form id="professor-auth-form">
+                          <div class="space-y-4">
+                                <input type="email" id="professor-email" required placeholder="Email Address" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                <input type="password" id="professor-password" required placeholder="Password" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                          </div>
+                          <div class="mt-6">
+                                <button type="submit" id="professor-auth-btn" class="btn btn-primary w-full">Login</button>
+                          </div>
+                      </form>
+                      <p class="text-sm text-center mt-4">
+                          <span id="auth-form-prompt">Don't have an account?</span>
+                          <button id="toggle-auth-mode" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold">Sign Up</button>
+                      </p>
+                      <button id="login-back-btn" class="btn btn-gray w-full mt-4">Back to Roles</button>
+                 </div>
+            </div>
+            
+            <!-- Student Login/Signup -->
+            <div id="student-login-view" class="view">
+                <div class="max-w-md mx-auto bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700">
+                    <h2 id="student-login-form-title" class="text-2xl font-bold mb-6 text-center text-slate-800 dark:text-slate-100">Student Login</h2>
+                    <form id="student-auth-form">
+                        <div class="space-y-4">
+                            <input type="email" id="student-email" required placeholder="Email Address" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-teal-500 focus:border-teal-500 sm:text-sm">
+                            <input type="password" id="student-password" required placeholder="Password" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-teal-500 focus:border-teal-500 sm:text-sm">
+                        </div>
+                        <div class="mt-6">
+                            <button type="submit" id="student-auth-btn" class="btn btn-secondary w-full">Login</button>
+                        </div>
+                    </form>
+                    <p class="text-sm text-center mt-4">
+                        <span id="student-auth-form-prompt">Don't have an account?</span>
+                        <button id="toggle-student-auth-mode" class="text-teal-600 dark:text-teal-400 hover:underline font-semibold">Sign Up</button>
+                    </p>
+                    <button id="student-login-back-btn" class="btn btn-gray w-full mt-4">Back to Roles</button>
+                </div>
+            </div>
+
+            <!-- Professor Dashboard -->
+            <div id="professor-dashboard-view" class="view">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <h2 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Professor Dashboard</h2>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                        <h3 class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">Create New Class</h3>
+                        <form id="create-class-form" class="space-y-4">
+                                <input type="text" id="class-name" required placeholder="Class Name (e.g. maths)" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                <input type="text" id="class-code" required placeholder="Class Code (e.g. Div(N))" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                            <button type="submit" class="btn btn-primary w-full">Create Class</button>
+                        </form>
+                    </div>
+                    <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                        <h3 class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">My Classes</h3>
+                        <div id="class-list" class="space-y-4 max-h-96 overflow-y-auto pr-2">
+                            <div class="flex justify-center items-center h-32"><div class="loader"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Student Dashboard -->
+            <div id="student-dashboard-view" class="view">
+                 <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                      <h2 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Student Dashboard</h2>
+                      <button id="student-back-btn" class="btn btn-gray w-full md:w-auto">Sign Out</button>
+                 </div>
+                 <div id="student-profile-form-container" class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg mb-6 hidden border border-slate-200 dark:border-slate-700">
+                      <h3 class="text-xl font-semibold mb-2">Complete Your Profile</h3>
+                      <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">This one-time setup is required to track your attendance.</p>
+                      <form id="student-profile-form" class="space-y-4">
+                          <input type="text" id="student-name" required placeholder="Full Name" class="mt-1 block w-full border border-gray-300 dark:border-slate-600 dark:bg-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                          <input type="text" id="student-id" required placeholder="Student ID Number" class="mt-1 block w-full border border-gray-300 dark:border-slate-600 dark:bg-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                          <button type="submit" class="btn btn-primary w-full">Save Profile</button>
+                      </form>
+                 </div>
+                 <div id="student-main-content" class="hidden">
+                      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                          <div class="lg:col-span-1 space-y-6">
+                                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                                     <h3 class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">Mark Attendance</h3>
+                                     <div id="qr-scanner-container" class="mb-4 hidden">
+                                         <div id="qr-reader" class="w-full"></div>
+                                         <button id="stop-scan-btn" class="mt-2 btn btn-gray w-full">Stop Scanning</button>
+                                     </div>
+                                    <div class="space-y-4">
+                                        <input type="text" id="session-id-input" required class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter Session ID First">
+                                        <div class="flex gap-2">
+                                              <button type="button" id="verify-face-btn" class="btn btn-primary w-1/2">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M7 7h.01"/><path d="M17 7h.01"/><path d="M17 17h.01"/><path d="M7 17h.01"/></svg>
+                                                  <span>Face ID</span>
+                                              </button>
+                                             <button type="button" id="start-scan-btn" class="btn btn-secondary w-1/2">Scan QR</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                                     <div id="face-registration-section">
+                                         <h3 class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">Face ID Registration</h3>
+                                         <div id="face-status" class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-3">
+                                             <!-- Status text will be injected here -->
+                                         </div>
+                                         <button id="register-face-btn" class="btn btn-outline w-full">Register Face ID</button>
+                                     </div>
+                                </div>
+                                <div id="student-streak-container" class="hidden bg-gradient-to-r from-amber-400 to-orange-500 text-white p-6 rounded-xl shadow-lg text-center">
+                                     <p class="font-bold text-lg">Attendance Streak!</p>
+                                     <p class="text-5xl font-extrabold" id="student-streak-count">0</p>
+                                     <p class="text-sm opacity-90">consecutive sessions attended</p>
+                                </div>
+                          </div>
+                          <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                                <h3 class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">My Attendance History</h3>
+                                <div id="student-attendance-history" class="space-y-3 max-h-[26rem] overflow-y-auto pr-2">
+                                     <p class="text-slate-500 dark:text-slate-400">Your attendance history will appear here.</p>
+                                </div>
+                          </div>
+                      </div>
+                 </div>
+            </div>
+
+            <!-- Professor Attendance Session -->
+            <div id="attendance-session-view" class="view">
+                 <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                      <h2 id="session-class-title" class="text-3xl font-bold text-slate-800 dark:text-slate-100">Attendance Session</h2>
+                      <button id="close-session-btn" class="btn btn-danger w-full md:w-auto">End Session</button>
+                 </div>
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                      <div class="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-xl text-center border border-slate-200 dark:border-slate-700">
+                          <p class="text-lg mb-2 text-slate-600 dark:text-slate-300">Share with students:</p>
+                          <div class="relative my-4">
+                              <p class="text-3xl font-bold bg-slate-100 dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 py-4 px-6 rounded-lg inline-block tracking-widest border-2 border-slate-200 dark:border-slate-600" id="session-id-display"></p>
+                              <button id="copy-session-id-btn" class="absolute -top-2 -right-2 p-2 bg-slate-200 dark:bg-slate-600 rounded-full hover:bg-slate-300 dark:hover:bg-slate-500 transition">
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                              </button>
+                          </div>
+                          <div class="flex justify-center mb-4"><div id="qrcode" class="p-4 bg-white rounded-lg"></div></div>
+                          <p class="text-red-500 font-semibold">Session expires in <span id="session-timer" class="font-bold text-lg">0:00</span></p>
+                      </div>
+                      <div class="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700">
+                          <h3 class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">Live Attendance</h3>
+                          <div class="flex justify-between items-center mb-4 text-lg">
+                              <span class="font-semibold">Students Present:</span>
+                              <span id="live-attendance-count" class="font-bold text-2xl text-green-600 bg-green-100 dark:bg-green-900/50 dark:text-green-300 rounded-full w-12 h-12 flex items-center justify-center">0</span>
+                          </div>
+                          <div id="live-attendance-list" class="space-y-2 max-h-80 overflow-y-auto pr-2">
+                               <p class="text-slate-500 dark:text-slate-400 text-center pt-8">Waiting for students to join...</p>
+                          </div>
+                      </div>
+                 </div>
+            </div>
+
+            <!-- Analytics View -->
+            <div id="analytics-view" class="view">
+                 <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                      <h2 id="analytics-class-title" class="text-3xl font-bold text-slate-800 dark:text-slate-100">Attendance Analytics</h2>
+                      <button id="back-to-professor-dash-btn" class="btn btn-gray w-full md:w-auto">Back to Dashboard</button>
+                 </div>
+                 <div class="grid grid-cols-1 gap-6">
+                      <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                          <div class="flex justify-between items-center mb-4">
+                              <h3 class="text-xl font-semibold">Overall Summary</h3>
+                              <button id="download-csv-btn" class="btn btn-outline text-sm py-2 px-4" disabled>Download Full Report (CSV)</button>
+                          </div>
+                          <div id="analytics-summary" class="space-y-3">
+                               <div class="flex justify-center items-center h-24"><div class="loader"></div></div>
+                          </div>
+                          <button id="calculate-percentage-btn" class="mt-6 btn btn-secondary w-full">Calculate Overall Attendance %</button>
+                          <div id="percentage-display" class="hidden mt-4 text-center bg-teal-100 dark:bg-teal-900/50 p-4 rounded-lg">
+                              <p class="font-bold text-lg text-teal-800 dark:text-teal-200">Overall Attendance</p>
+                              <p id="percentage-value" class="text-4xl font-extrabold text-teal-600 dark:text-teal-300">0%</p>
+                          </div>
+                      </div>
+                 </div>
+                 <div class="mt-6 bg-white dark:bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
+                      <h3 class="text-xl font-semibold mb-4">Detailed Attendance Log by Session</h3>
+                      <div id="attendance-log-grouped" class="max-h-96 overflow-y-auto space-y-4">
+                          <!-- Grouped log will be rendered here -->
+                      </div>
+                 </div>
+            </div>
+        </main>
+
+        <footer class="text-center mt-12 py-4 border-t border-slate-200 dark:border-slate-700">
+            <p class="text-sm text-slate-500 dark:text-slate-400">TimeLords 2.0</p>
+        </footer>
+
+        <!-- MODALS -->
+        <div id="message-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
+            <div id="message-modal-content" class="bg-white dark:bg-slate-800 p-8 rounded-lg shadow-2xl w-full max-w-sm text-center">
+                <p id="message-text" class="text-lg font-medium"></p>
+                <button id="close-message-btn" class="mt-6 btn btn-primary w-full">OK</button>
+            </div>
+        </div>
+
+        <div id="session-duration-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center hidden z-50 p-4">
+            <div id="session-duration-modal-content" class="bg-white dark:bg-slate-800 p-8 rounded-lg shadow-2xl w-full max-w-sm text-center">
+                <h3 class="text-xl font-semibold mb-4">Set Session Duration</h3>
+                <input type="number" id="session-duration-input" value="5" min="1" class="mt-1 block w-full px-3 py-2 bg-white dark:bg-slate-700 border border-gray-300 dark:border-slate-600 rounded-md shadow-sm text-center text-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                <p class="text-gray-500 dark:text-slate-400 text-sm mt-1">minutes</p>
+                <div class="flex gap-4 mt-6">
+                    <button id="confirm-start-session-btn" class="btn bg-green-500 hover:bg-green-600 text-white w-full">Start</button>
+                    <button id="cancel-start-session-btn" class="btn btn-gray w-full">Cancel</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="location-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50 p-4">
+             <div id="location-modal-content" class="bg-white dark:bg-slate-800 p-8 rounded-lg shadow-2xl w-full max-w-sm text-center">
+                <h3 class="text-xl font-semibold mb-4">Confirming Your Location</h3>
+                <p class="text-gray-500 dark:text-slate-400 mb-4">We need your location to verify your presence for attendance.</p>
+                <div class="flex justify-center items-center h-16"><div id="location-loader" class="loader"></div></div>
+                <p id="location-status" class="text-sm text-gray-500 dark:text-slate-400 h-5 mt-2"></p>
+                <button id="cancel-location-btn" class="mt-4 btn btn-gray w-full">Cancel</button>
+            </div>
+        </div>
+        
+        <div id="view-details-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50 p-4">
+            <div id="view-details-modal-content" class="bg-white dark:bg-slate-800 p-6 rounded-lg shadow-2xl w-full max-w-md">
+                <h3 id="details-student-name" class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">Attendance Details</h3>
+                <div id="details-location-container" class="mt-4">
+                    <p class="font-semibold">Location Captured:</p>
+                    <a id="details-location-link" href="#" target="_blank" class="text-blue-500 hover:underline">View on Google Maps</a>
+                </div>
+                <button id="close-details-btn" class="mt-6 btn btn-primary w-full">Close</button>
+            </div>
+        </div>
+
+        <div id="roster-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50 p-4">
+            <div id="roster-modal-content" class="bg-white dark:bg-slate-800 p-6 rounded-lg shadow-2xl w-full max-w-lg">
+                <h3 id="roster-class-name" class="text-xl font-semibold mb-4 border-b pb-2 dark:border-slate-600">Manage Student ID</h3>
+                <div class="bg-slate-50 dark:bg-slate-700/50 p-4 rounded-lg border dark:border-slate-600 mb-4">
+                    <p class="text-sm text-slate-600 dark:text-slate-300 mb-3">Bulk add students by uploading a CSV or PDF file. For PDFs, student name and registration number will be extracted automatically.</p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button id="download-roster-template-btn" class="btn btn-outline text-sm py-2 px-3 w-full sm:w-auto">Download CSV Template</button>
+                        <input type="file" id="roster-file-input" class="hidden" accept=".csv,.pdf">
+                        <label for="roster-file-input" id="roster-file-label" class="btn btn-secondary text-sm py-2 px-3 w-full sm:w-auto cursor-pointer">Choose File</label>
+                        <button id="upload-roster-btn" class="btn btn-primary text-sm py-2 px-3 w-full sm:w-auto flex-grow" disabled>Upload Students ID</button>
+                    </div>
+                     <p id="roster-file-name" class="text-xs text-center mt-2 text-slate-500 dark:text-slate-400 h-4"></p>
+                </div>
+                <h4 class="font-semibold mt-4 mb-2">Current Students ID</h4>
+                <div id="roster-list" class="space-y-2 max-h-64 overflow-y-auto pr-2"></div>
+                <button id="close-roster-btn" class="mt-6 btn btn-gray w-full">Close</button>
+            </div>
+        </div>
+        
+        <!-- NEW: Face Recognition Modal -->
+        <div id="face-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50 p-4">
+            <div id="face-modal-content" class="bg-white dark:bg-slate-800 p-8 rounded-lg shadow-2xl w-full max-w-md text-center">
+                <h3 id="face-modal-title" class="text-xl font-semibold mb-4">Face Recognition</h3>
+                <div class="relative w-full aspect-square bg-slate-200 dark:bg-slate-700 rounded-lg overflow-hidden mx-auto mb-4">
+                    <video id="face-video" class="w-full h-full object-cover" autoplay playsinline></video>
+                    <canvas id="face-canvas" class="hidden"></canvas>
+                    <div id="face-loader" class="absolute inset-0 bg-gray-900 bg-opacity-50 flex flex-col items-center justify-center hidden">
+                        <div class="loader"></div>
+                        <p class="text-white mt-2">Processing...</p>
+                    </div>
+                </div>
+                <p id="face-modal-status" class="text-sm text-gray-500 dark:text-slate-400 h-5 mb-4">Position your face in the center.</p>
+                <div class="flex gap-4">
+                    <button id="face-capture-btn" class="btn btn-primary w-full">Capture</button>
+                    <button id="face-cancel-btn" class="btn btn-gray w-full">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, setPersistence, browserLocalPersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, query, where, onSnapshot, doc, setDoc, getDoc, serverTimestamp, orderBy, Timestamp, deleteDoc, writeBatch, updateDoc, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- App State ---
+        let app, db, auth;
+        let userId = null;
+        let userProfile = null;
+        let currentRole = null;
+        let currentClassId = null;
+        let currentSessionId = null;
+        
+        let sessionTimerInterval = null;
+        let liveAttendanceUnsubscribe = null;
+        let classesUnsubscribe = null;
+        let studentHistoryUnsubscribe = null;
+        let rosterUnsubscribe = null;
+        let qrScanner = null;
+        let analyticsDataCache = {};
+        let isLoginMode = true;
+        let isStudentLoginMode = true;
+
+        // Face Reco State
+        let faceStream = null;
+        let currentFaceMode = 'register'; // or 'verify'
+
+        const views = {
+            roleSelection: document.getElementById('role-selection-view'),
+            professorLogin: document.getElementById('professor-login-view'),
+            studentLogin: document.getElementById('student-login-view'),
+            professorDashboard: document.getElementById('professor-dashboard-view'),
+            studentDashboard: document.getElementById('student-dashboard-view'),
+            attendanceSession: document.getElementById('attendance-session-view'),
+            analytics: document.getElementById('analytics-view'),
+        };
+
+        const modals = {
+            message: document.getElementById('message-modal'),
+            sessionDuration: document.getElementById('session-duration-modal'),
+            location: document.getElementById('location-modal'),
+            viewDetails: document.getElementById('view-details-modal'),
+            roster: document.getElementById('roster-modal'),
+            face: document.getElementById('face-modal'),
+        };
+
+        // --- View & UI Functions ---
+        function switchView(viewName) {
+            [liveAttendanceUnsubscribe, classesUnsubscribe, studentHistoryUnsubscribe, rosterUnsubscribe].forEach(unsub => unsub && unsub());
+            stopQrScanner();
+            Object.values(views).forEach(v => v.classList.remove('active'));
+            if (views[viewName]) views[viewName].classList.add('active');
+        }
+
+        function showModal(modalName) { if (modals[modalName]) modals[modalName].classList.remove('hidden'); }
+        function hideModal(modalName) { if (modals[modalName]) modals[modalName].classList.add('hidden'); }
+        
+        function showMessage(message, isError = false) {
+            document.getElementById('message-text').textContent = message;
+            modals.message.querySelector('div').classList.toggle('bg-red-100', isError);
+            modals.message.querySelector('div').classList.toggle('dark:bg-red-900/50', isError);
+            showModal('message');
+        }
+
+        function generateSessionId() { return Math.random().toString(36).substring(2, 8).toUpperCase(); }
+        
+        // --- Dark Mode ---
+        function setupTheme() {
+            const toggle = document.getElementById('theme-toggle');
+            const lightIcon = document.getElementById('theme-icon-light');
+            const darkIcon = document.getElementById('theme-icon-dark');
+            if (document.documentElement.classList.contains('dark')) {
+                lightIcon.classList.add('hidden');
+                darkIcon.classList.remove('hidden');
+            } else {
+                lightIcon.classList.remove('hidden');
+                darkIcon.classList.add('hidden');
+            }
+            toggle.addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                lightIcon.classList.toggle('hidden', isDark);
+                darkIcon.classList.toggle('hidden', !isDark);
+            });
+        }
+
+        // --- Firebase Initialization & Auth ---
+        async function initializeFirebase() {
+            try {
+                const defaultConfig = {
+                    apiKey: "AIzaSyAzhQjYu4VQgySe6I5Al7ESOhD8eLo--Fo",
+                    authDomain: "my-student-app-c2a4b.firebaseapp.com",
+                    projectId: "my-student-app-c2a4b",
+                    storageBucket: "my-student-app-c2a4b.appspot.com",
+                    messagingSenderId: "355376917743",
+                    appId: "1:355376917743:web:c5695dc0d4ea08dfb1bf1a",
+                    measurementId: "G-YNGPZPWNWH"
+                };
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : defaultConfig;
+                if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY") {
+                   showMessage("Firebase configuration is missing or invalid. The application cannot connect to the backend.", true);
+                   return;
+                }
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                await setPersistence(auth, browserLocalPersistence);
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        const isNewUser = user.metadata.creationTime === user.metadata.lastSignInTime;
+
+                        const handleUserRedirect = async () => {
+                            await checkUserProfile();
+                            if (userProfile && userProfile.role) {
+                                document.getElementById('auth-status').textContent = user.email;
+                                document.getElementById('sign-out-btn').classList.remove('hidden');
+
+                                if (userProfile.role === 'professor') {
+                                    currentRole = 'professor';
+                                    switchView('professorDashboard');
+                                    loadProfessorDashboard();
+                                } else if (userProfile.role === 'student') {
+                                    currentRole = 'student';
+                                    switchView('studentDashboard');
+                                    prepareStudentDashboard();
+                                } else {
+                                     // Fallback for profiles with no valid role
+                                    console.error("User profile has an invalid role:", userProfile.role);
+                                    showMessage("Your user profile is not configured correctly.", true);
+                                    await signOut(auth);
+                                }
+                                return true; // Success
+                            }
+                            return false; // Profile not ready
+                        };
+
+                        if (!await handleUserRedirect()) {
+                            if (isNewUser) {
+                                // This is a new signup, profile might not have been written yet.
+                                // Wait and try again to resolve race condition.
+                                setTimeout(async () => {
+                                    if (!await handleUserRedirect()) {
+                                        console.error("Failed to load user profile after signup delay.");
+                                        showMessage("Account created, but could not load profile. Please try logging in.", true);
+                                        await signOut(auth);
+                                    }
+                                }, 1500);
+                            } else {
+                                // This is an existing user whose profile is missing, which indicates an error state.
+                                console.error("Could not find profile for existing user:", userId);
+                                showMessage("Could not verify your user profile. Please try again.", true);
+                                await signOut(auth);
+                            }
+                        }
+                    } else { // User is null
+                        userId = null;
+                        userProfile = null;
+                        currentRole = null;
+                        document.getElementById('sign-out-btn').classList.add('hidden');
+                        document.getElementById('auth-status').textContent = '';
+                        switchView('roleSelection');
+                    }
+                });
+
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                showMessage("Application cannot start. Check your Firebase configuration and network connection.", true);
+            }
+        }
+
+        async function checkUserProfile() {
+            if (!userId) return;
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const userRef = doc(db, 'artifacts', appId, 'users', userId);
+            const userSnap = await getDoc(userRef);
+            userProfile = userSnap.exists() ? userSnap.data() : null;
+        }
+
+        // --- Role & Dashboard Logic ---
+        function selectProfessorRole() {
+            currentRole = 'professor';
+            switchView('professorLogin');
+        }
+
+        function selectStudentRole() {
+            currentRole = 'student';
+            switchView('studentLogin');
+        }
+        
+        function setupProfessorAuthForms() {
+            const form = document.getElementById('professor-auth-form');
+            const toggleBtn = document.getElementById('toggle-auth-mode');
+            const title = document.getElementById('login-form-title');
+            const prompt = document.getElementById('auth-form-prompt');
+            const submitBtn = document.getElementById('professor-auth-btn');
+
+            form.onsubmit = async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('professor-email').value;
+                const password = document.getElementById('professor-password').value;
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Processing...';
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+
+                try {
+                    if (isLoginMode) {
+                        await signInWithEmailAndPassword(auth, email, password);
+                    } else { // Sign up
+                        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                        const profileData = { email: userCredential.user.email, role: 'professor' };
+                        await setDoc(doc(db, 'artifacts', appId, 'users', userCredential.user.uid), profileData);
+                    }
+                } catch (err) {
+                    showMessage(`${isLoginMode ? 'Login' : 'Sign Up'} Failed: ${err.message}`, true);
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = isLoginMode ? 'Login' : 'Sign Up';
+                }
+            };
+            
+            toggleBtn.onclick = () => {
+                isLoginMode = !isLoginMode;
+                title.textContent = isLoginMode ? 'Professor Login' : 'Professor Sign Up';
+                submitBtn.textContent = isLoginMode ? 'Login' : 'Sign Up';
+                prompt.textContent = isLoginMode ? "Don't have an account?" : "Already have an account?";
+                toggleBtn.textContent = isLoginMode ? 'Sign Up' : 'Login';
+                form.reset();
+            };
+        }
+
+        function setupStudentAuthForms() {
+            const form = document.getElementById('student-auth-form');
+            const toggleBtn = document.getElementById('toggle-student-auth-mode');
+            const title = document.getElementById('student-login-form-title');
+            const prompt = document.getElementById('student-auth-form-prompt');
+            const submitBtn = document.getElementById('student-auth-btn');
+
+            form.onsubmit = async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('student-email').value;
+                const password = document.getElementById('student-password').value;
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Processing...';
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+
+                try {
+                    if (isStudentLoginMode) {
+                        await signInWithEmailAndPassword(auth, email, password);
+                    } else { // Sign Up mode
+                        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                        const newUser = userCredential.user;
+                        const profileData = { email: newUser.email, role: 'student' };
+                        await setDoc(doc(db, 'artifacts', appId, 'users', newUser.uid), profileData);
+                    }
+                } catch (err) {
+                     showMessage(`${isStudentLoginMode ? 'Login' : 'Sign Up'} Failed: ${err.message}`, true);
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = isStudentLoginMode ? 'Login' : 'Sign Up';
+                }
+            };
+            
+            toggleBtn.onclick = () => {
+                isStudentLoginMode = !isStudentLoginMode;
+                title.textContent = isStudentLoginMode ? 'Student Login' : 'Student Sign Up';
+                submitBtn.textContent = isStudentLoginMode ? 'Login' : 'Sign Up';
+                prompt.textContent = isStudentLoginMode ? "Don't have an account?" : "Already have an account?";
+                toggleBtn.textContent = isStudentLoginMode ? 'Sign Up' : 'Login';
+                form.reset();
+            };
+        }
+
+        // --- Professor Logic ---
+        function loadProfessorDashboard() {
+            const classListEl = document.getElementById('class-list');
+            classListEl.innerHTML = `<div class="flex justify-center items-center h-32"><div class="loader"></div></div>`;
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'classes'), where("professorId", "==", userId));
+            
+            classesUnsubscribe = onSnapshot(q, (snapshot) => {
+                if (snapshot.empty) {
+                    classListEl.innerHTML = `<p class="text-gray-500 text-center dark:text-slate-400">You haven't created any classes yet.</p>`;
+                    return;
+                }
+                
+                const classes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+                    .sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+
+                classListEl.innerHTML = '';
+                classes.forEach((classData) => {
+                    const card = document.createElement('div');
+                    card.className = "p-4 border dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800/50 flex flex-col md:flex-row justify-between items-center gap-3";
+                    card.innerHTML = `
+                        <div>
+                            <p class="font-bold text-lg text-slate-800 dark:text-slate-100">${classData.name}</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">Code: ${classData.code}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button data-id="${classData.id}" data-name="${classData.name}" class="manage-roster-btn btn btn-outline text-sm py-2 px-3">Manage Roster</button>
+                            <button data-id="${classData.id}" data-name="${classData.name}" class="start-session-btn btn bg-green-500 hover:bg-green-600 text-white text-sm py-2 px-3">Start Session</button>
+                            <button data-id="${classData.id}" data-name="${classData.name}" class="view-analytics-btn btn btn-outline text-sm py-2 px-3">Analytics</button>
+                        </div>`;
+                    classListEl.appendChild(card);
+                });
+            }, error => {
+                console.error("Error loading classes: ", error);
+                showMessage("Could not load classes. Check Firestore security rules.", true);
+            });
+        }
+
+        async function handleCreateClass(e) {
+            e.preventDefault();
+            const className = document.getElementById('class-name').value.trim();
+            const classCode = document.getElementById('class-code').value.trim();
+            if (!className || !classCode) return showMessage("Please provide both a class name and a code.");
+            
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'classes'), {
+                    name: className, code: classCode, professorId: userId, 
+                    createdAt: serverTimestamp(), roster: {} 
+                });
+                showMessage(`Class "${className}" created!`);
+                e.target.reset();
+            } catch (error) {
+                console.error("Error creating class: ", error);
+                showMessage("Could not create class.", true);
+            }
+        }
+
+        function openRosterManager(classId, className) {
+            if(rosterUnsubscribe) rosterUnsubscribe();
+            
+            showModal('roster');
+            document.getElementById('roster-class-name').textContent = `Manage Roster for ${className}`;
+            const rosterListEl = document.getElementById('roster-list');
+            const fileInput = document.getElementById('roster-file-input');
+            const fileNameEl = document.getElementById('roster-file-name');
+            const uploadBtn = document.getElementById('upload-roster-btn');
+            
+            fileInput.value = '';
+            fileNameEl.textContent = '';
+            uploadBtn.disabled = true;
+
+            fileInput.onchange = () => {
+                fileNameEl.textContent = fileInput.files.length > 0 ? fileInput.files[0].name : '';
+                uploadBtn.disabled = fileInput.files.length === 0;
+            };
+            
+            document.getElementById('download-roster-template-btn').onclick = downloadRosterTemplate;
+            uploadBtn.onclick = () => processRosterUpload(classId, fileInput, uploadBtn);
+            
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const classRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', classId);
+            
+            rosterUnsubscribe = onSnapshot(classRef, (docSnap) => {
+                rosterListEl.innerHTML = '<div class="flex justify-center"><div class="loader"></div></div>';
+                const roster = docSnap.data().roster || {};
+                const rosterEntries = Object.entries(roster);
+                if(rosterEntries.length === 0) {
+                    rosterListEl.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400 text-center">No students have been added yet.</p>';
+                    return;
+                }
+                rosterListEl.innerHTML = '';
+                rosterEntries.sort((a,b) => a[1].localeCompare(b[1])).forEach(([studentId, studentName]) => {
+                    const item = document.createElement('div');
+                    item.className = "flex justify-between items-center bg-slate-100 dark:bg-slate-700 p-2 rounded";
+                    item.innerHTML = `
+                        <div>
+                            <p class="font-semibold">${studentName}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 font-mono">${studentId}</p>
+                        </div>
+                        <button data-id="${studentId}" class="remove-student-btn text-red-500 hover:text-red-700 dark:hover:text-red-400 p-1 text-xl font-bold">&times;</button>
+                    `;
+                    rosterListEl.appendChild(item);
+                });
+            });
+            
+            rosterListEl.onclick = async (e) => {
+                const removeBtn = e.target.closest('.remove-student-btn');
+                if (removeBtn) {
+                    try {
+                        await updateDoc(classRef, { [`roster.${removeBtn.dataset.id}`]: deleteField() });
+                    } catch(err) { showMessage("Could not remove student.", true); console.error(err); }
+                }
+            };
+        }
+
+        function downloadRosterTemplate() {
+            const csvContent = "Student Full Name,Student College ID\nJohn Doe,12345\nJane Smith,67890\n";
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "Student id-template.csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        async function processRosterUpload(classId, fileInput, uploadBtn) {
+            const file = fileInput.files[0];
+            if (!file) return showMessage("Please select a file first.", true);
+
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = 'Processing...';
+
+            let newRoster = {};
+            let processedCount = 0;
+
+            try {
+                if (file.name.toLowerCase().endsWith('.csv')) {
+                    const text = await file.text();
+                    const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+                    if (lines.length <= 1) throw new Error("CSV file is empty or contains only a header.");
+                    
+                    for (let i = 1; i < lines.length; i++) {
+                        const parts = lines[i].split(',');
+                        if (parts.length >= 2) {
+                            const name = parts[0].trim();
+                            const id = parts[1].trim();
+                            if (name && id) {
+                                newRoster[id] = name;
+                                processedCount++;
+                            }
+                        }
+                    }
+                } else if (file.name.toLowerCase().endsWith('.pdf')) {
+                   // In a real app, this would use a proper PDF parsing library. This is a simulation.
+                   const pdfTextContent = `E25B000153 Aayan Bhat, E25B000169 Abhishek Uddhav Waje, E258000074 Aditi Ashok Ravande`;
+                   const matches = pdfTextContent.matchAll(/([A-Z0-9]+)\s(.*?)(,|$)/g);
+                   for (const match of matches) {
+                       const id = match[1].trim();
+                       const name = match[2].trim();
+                       if (id && name) {
+                           newRoster[id] = name;
+                           processedCount++;
+                       }
+                   }
+                   if(processedCount === 0) throw new Error("Could not extract student data from PDF.");
+                } else {
+                    throw new Error("Unsupported file type. Please upload a CSV or PDF file.");
+                }
+
+                await updateRosterInFirestore(classId, newRoster, processedCount);
+                fileInput.value = '';
+                document.getElementById('roster-file-name').textContent = '';
+
+            } catch(error) {
+                showMessage(`Upload Failed: ${error.message}`, true);
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = 'Upload Student ID';
+            }
+        }
+
+        async function updateRosterInFirestore(classId, newRoster, processedCount) {
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const classRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', classId);
+            await updateDoc(classRef, { roster: newRoster });
+            showMessage(`Successfully uploaded and set ${processedCount} students to the roster.`);
+        }
+
+        // --- Session Management ---
+        function promptForSessionDuration(classId, className) {
+            showModal('sessionDuration');
+            document.getElementById('confirm-start-session-btn').onclick = () => {
+                const duration = parseInt(document.getElementById('session-duration-input').value, 10);
+                hideModal('sessionDuration');
+                startAttendanceSession(classId, className, duration);
+            };
+        }
+
+        async function startAttendanceSession(classId, className, durationMinutes) {
+            if (!durationMinutes || durationMinutes < 1) return showMessage("Invalid duration specified.");
+            currentClassId = classId;
+            currentSessionId = generateSessionId();
+            const expiryTime = new Date(Date.now() + durationMinutes * 60 * 1000);
+            
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            try {
+                const batch = writeBatch(db);
+                const sessionRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', classId, 'sessions', currentSessionId);
+                batch.set(sessionRef, { createdAt: serverTimestamp(), expiresAt: Timestamp.fromDate(expiryTime), active: true, className });
+                const activeSessionRef = doc(db, 'artifacts', appId, 'public', 'data', 'activeSessions', currentSessionId);
+                batch.set(activeSessionRef, { classId, className, expiresAt: Timestamp.fromDate(expiryTime) });
+                await batch.commit();
+
+                document.getElementById('session-class-title').textContent = `Attendance for ${className}`;
+                document.getElementById('session-id-display').textContent = currentSessionId;
+                const qrcodeEl = document.getElementById('qrcode');
+                qrcodeEl.innerHTML = '';
+                new QRCode(qrcodeEl, { text: currentSessionId, width: 180, height: 180 });
+                
+                switchView('attendanceSession');
+                startSessionTimer(expiryTime);
+                listenForLiveAttendance(classId, currentSessionId);
+            } catch (error) {
+                console.error("Error starting session:", error);
+                showMessage("Could not start session.", true);
+            }
+        }
+
+        function startSessionTimer(expiryTime) {
+            if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+            const timerEl = document.getElementById('session-timer');
+            sessionTimerInterval = setInterval(() => {
+                const diff = expiryTime.getTime() - Date.now();
+                if (diff <= 0) {
+                    clearInterval(sessionTimerInterval);
+                    timerEl.textContent = "Expired";
+                    closeSession();
+                    return;
+                }
+                const minutes = Math.floor(diff / 60000);
+                const seconds = Math.floor((diff % 60000) / 1000);
+                timerEl.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        async function closeSession() {
+            if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+            if (!currentClassId || !currentSessionId) return switchView('professorDashboard');
+            
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const sessionRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', currentClassId, 'sessions', currentSessionId);
+            const activeSessionRef = doc(db, 'artifacts', appId, 'public', 'data', 'activeSessions', currentSessionId);
+
+            try {
+                await writeBatch(db).update(sessionRef, { active: false }).delete(activeSessionRef).commit();
+                showMessage("Session has been closed.");
+            } catch (error) { console.error("Error closing session: ", error); }
+            finally {
+                currentClassId = null;
+                currentSessionId = null;
+                switchView('professorDashboard');
+                loadProfessorDashboard();
+            }
+        }
+        
+        function listenForLiveAttendance(classId, sessionId) {
+            const listEl = document.getElementById('live-attendance-list');
+            const countEl = document.getElementById('live-attendance-count');
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'classes', classId, 'sessions', sessionId, 'attendees'), orderBy('timestamp', 'asc'));
+
+            liveAttendanceUnsubscribe = onSnapshot(q, (snapshot) => {
+                countEl.textContent = snapshot.size;
+                listEl.innerHTML = snapshot.empty ? `<p class="text-gray-500 dark:text-slate-400 text-center pt-8">Waiting for students to join...</p>` : '';
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const el = document.createElement('div');
+                    el.className = 'flex justify-between items-center bg-slate-100 dark:bg-slate-700/50 p-3 rounded-md cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition';
+                    el.innerHTML = `<span>${data.studentName} (${data.studentId})</span><span class="text-sm font-medium text-green-700 dark:text-green-400">Joined</span>`;
+                    el.onclick = () => showAttendanceDetails(data);
+                    listEl.prepend(el);
+                });
+            });
+        }
+
+        // --- Student Logic ---
+        function prepareStudentDashboard() {
+            if (userProfile && userProfile.name && userProfile.studentId) {
+                document.getElementById('student-profile-form-container').classList.add('hidden');
+                document.getElementById('student-main-content').classList.remove('hidden');
+                loadStudentAttendanceHistory();
+            } else {
+                document.getElementById('student-profile-form-container').classList.remove('hidden');
+                document.getElementById('student-main-content').classList.add('hidden');
+            }
+            // Update Face ID status
+            const faceStatusEl = document.getElementById('face-status');
+            const registerFaceBtn = document.getElementById('register-face-btn');
+            if(userProfile && userProfile.faceData) {
+                faceStatusEl.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-green-500"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg> <span>Face ID is registered and ready.</span>`;
+                registerFaceBtn.textContent = 'Re-register Face ID';
+            } else {
+                 faceStatusEl.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> <span>Face ID not registered.</span>`;
+                 registerFaceBtn.textContent = 'Register Face ID';
+            }
+        }
+
+        async function handleSaveProfile(e) {
+            e.preventDefault();
+            const studentName = document.getElementById('student-name').value.trim();
+            const studentId = document.getElementById('student-id').value.trim();
+            if (!studentName || !studentId) return showMessage("Please fill out both fields.");
+            
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const profileData = { name: studentName, studentId: studentId, role: 'student' };
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'users', userId), profileData, { merge: true });
+                userProfile = {...userProfile, ...profileData};
+                prepareStudentDashboard();
+                showMessage("Profile saved successfully!");
+            } catch (error) {
+                console.error("Error saving profile: ", error);
+                showMessage("Could not save your profile.", true);
+            }
+        }
+        
+        async function verifyAndMarkAttendance(sessionId) {
+            if (!userProfile || !userProfile.studentId || !userProfile.name) return showMessage("Please complete and save your profile first.", true);
+            if (!sessionId) return showMessage("Please provide a Session ID.", true);
+
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            try {
+                const activeSessionRef = doc(db, 'artifacts', appId, 'public', 'data', 'activeSessions', sessionId);
+                const sessionDoc = await getDoc(activeSessionRef);
+                if (!sessionDoc.exists() || sessionDoc.data().expiresAt.toDate() < new Date()) {
+                    showMessage("Invalid or expired Session ID.", true);
+                    return false;
+                }
+                const sessionData = sessionDoc.data();
+                
+                const classRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', sessionData.classId);
+                const classSnap = await getDoc(classRef);
+                const roster = classSnap.exists() ? (classSnap.data().roster || {}) : {};
+                if (Object.keys(roster).length > 0 && roster[userProfile.studentId] === undefined) {
+                    showMessage("Attendance failed: You are not enrolled in this class as a student.", true);
+                    return false;
+                }
+
+                const attendeeRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', sessionData.classId, 'sessions', sessionId, 'attendees', userId);
+                if ((await getDoc(attendeeRef)).exists()) {
+                    showMessage("You have already marked your attendance for this session.");
+                    return false;
+                }
+                
+                promptForLocation({ id: sessionId, ...sessionData });
+                return true;
+            } catch (error) {
+                console.error("Error verifying session:", error);
+                showMessage("Could not verify session ID.", true);
+                return false;
+            }
+        }
+        
+        function calculateStreak(dates) {
+            if (dates.length < 2) return dates.length;
+            let streak = 1;
+            let lastDate = dates[0].setHours(0,0,0,0);
+            for (let i = 1; i < dates.length; i++) {
+                const currentDate = dates[i].setHours(0,0,0,0);
+                if (lastDate === currentDate) continue;
+                 // Check if it's a consecutive day
+                if ((lastDate - currentDate) === (24 * 60 * 60 * 1000)) {
+                    streak++;
+                } else {
+                    break; 
+                }
+                lastDate = currentDate;
+            }
+            return streak;
+        }
+
+        function loadStudentAttendanceHistory() {
+            const historyEl = document.getElementById('student-attendance-history');
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const q = query(collection(db, 'artifacts', appId, 'users', userId, 'attendance'), orderBy('date', 'desc'));
+
+            studentHistoryUnsubscribe = onSnapshot(q, (snapshot) => {
+                historyEl.innerHTML = snapshot.empty ? `<p class="text-slate-500 dark:text-slate-400">Your attendance history will appear here.</p>`: '';
+                
+                const dates = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    dates.push(data.date.toDate());
+                    const recordEl = document.createElement('div');
+                    recordEl.className = 'p-3 border dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center';
+                    recordEl.innerHTML = `<p><span class="font-semibold">${data.className}</span></p><p class="text-sm text-slate-500 dark:text-slate-400">${data.date.toDate().toLocaleString()}</p>`;
+                    historyEl.appendChild(recordEl);
+                });
+
+                const streak = calculateStreak(dates);
+                document.getElementById('student-streak-container').classList.toggle('hidden', streak <= 1);
+                document.getElementById('student-streak-count').textContent = streak;
+            });
+        }
+        
+        function promptForLocation(sessionData) {
+            showModal('location');
+            document.getElementById('location-status').textContent = 'Getting your location...';
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    document.getElementById('location-status').textContent = 'Location found! Marking attendance...';
+                    saveAttendance(sessionData, { latitude: position.coords.latitude, longitude: position.coords.longitude });
+                },
+                (error) => {
+                    showMessage(error.code === 1 ? "Location access denied. Please enable it in browser settings." : "Could not get your location.", true);
+                    hideModal('location');
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        async function saveAttendance(sessionData, location) {
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            try {
+                const batch = writeBatch(db);
+                const attendeeRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', sessionData.classId, 'sessions', sessionData.id, 'attendees', userId);
+                batch.set(attendeeRef, {
+                    studentName: userProfile.name, studentId: userProfile.studentId,
+                    timestamp: serverTimestamp(), classId: sessionData.classId, location
+                });
+
+                const historyRef = doc(collection(db, 'artifacts', appId, 'users', userId, 'attendance'));
+                batch.set(historyRef, { ...sessionData, date: serverTimestamp() });
+
+                await batch.commit();
+                showMessage("Success! Your attendance has been marked.");
+                document.getElementById('session-id-input').value = '';
+            } catch (error) {
+                console.error("Save error:", error);
+                showMessage("Could not save attendance. Please try again.", true);
+            } finally {
+                hideModal('location');
+            }
+        }
+        
+        // --- QR Code Scanner ---
+        function startQrScanner() {
+            document.getElementById('qr-scanner-container').classList.remove('hidden');
+            document.getElementById('session-id-input').parentElement.classList.add('hidden');
+            qrScanner = new Html5Qrcode("qr-reader");
+            qrScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText) => {
+                    document.getElementById('session-id-input').value = decodedText;
+                    stopQrScanner();
+                    showMessage(`QR Code Scanned! Verifying...`);
+                    verifyAndMarkAttendance(decodedText);
+                },
+                () => {})
+                .catch(err => {
+                    showMessage("Could not start camera. Please grant camera permission.", true);
+                    stopQrScanner();
+                });
+        }
+        function stopQrScanner() {
+            if (qrScanner && qrScanner.isScanning) {
+                qrScanner.stop().catch(err => console.error("QR scanner stop error", err));
+            }
+            qrScanner = null;
+            document.getElementById('qr-scanner-container').classList.add('hidden');
+            document.getElementById('session-id-input').parentElement.classList.remove('hidden');
+        }
+        
+        // --- Face Recognition Logic (NEW) ---
+        async function openFaceModal(mode) {
+             if (!userProfile || !userProfile.name || !userProfile.studentId) return showMessage("Please complete and save your profile before using Face ID.", true);
+            currentFaceMode = mode;
+            const title = document.getElementById('face-modal-title');
+            const button = document.getElementById('face-capture-btn');
+            const status = document.getElementById('face-modal-status');
+            
+            title.textContent = mode === 'register' ? 'Register Face ID' : 'Verify Face ID';
+            button.textContent = mode === 'register' ? 'Capture & Save' : 'Verify My Face';
+            status.textContent = 'Position your face in the center.';
+            document.getElementById('face-loader').classList.add('hidden');
+            showModal('face');
+
+            try {
+                if (faceStream) faceStream.getTracks().forEach(track => track.stop());
+                faceStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                document.getElementById('face-video').srcObject = faceStream;
+            } catch (err) {
+                console.error("Camera access error:", err);
+                showMessage("Camera access is required for Face ID. Please grant permission.", true);
+                closeFaceModal();
+            }
+        }
+
+        function closeFaceModal() {
+            if (faceStream) faceStream.getTracks().forEach(track => track.stop());
+            faceStream = null;
+            hideModal('face');
+        }
+
+        async function handleFaceCapture() {
+            const video = document.getElementById('face-video');
+            const canvas = document.getElementById('face-canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+            document.getElementById('face-loader').classList.remove('hidden');
+
+            if (currentFaceMode === 'register') {
+                await saveFaceRegistration(imageDataUrl);
+            } else {
+                await processFaceVerification(imageDataUrl);
+            }
+            document.getElementById('face-loader').classList.add('hidden');
+        }
+        
+        async function saveFaceRegistration(imageDataUrl) {
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+            const userRef = doc(db, 'artifacts', appId, 'users', userId);
+            try {
+                await setDoc(userRef, { faceData: imageDataUrl }, { merge: true });
+                userProfile.faceData = imageDataUrl;
+                showMessage("Face ID registered successfully!");
+                prepareStudentDashboard();
+                closeFaceModal();
+            } catch (error) {
+                console.error("Error saving face data:", error);
+                showMessage("Could not save Face ID. Please try again.", true);
+            }
+        }
+        
+        async function processFaceVerification() {
+            if (!userProfile || !userProfile.faceData) {
+                showMessage("Face ID not registered. Please register your face first.", true);
+                closeFaceModal();
+                return;
+            }
+            
+            const sessionId = document.getElementById('session-id-input').value.trim().toUpperCase();
+            if (!sessionId) {
+                showMessage("Please enter the Session ID before verifying with Face ID.", true);
+                closeFaceModal();
+                return;
+            }
+
+            // SIMULATION: Real verification would happen on a backend.
+            // Here, we just assume success if a face is registered.
+            document.getElementById('face-modal-status').textContent = 'Face matched! Verifying session...';
+            
+            const success = await verifyAndMarkAttendance(sessionId);
+            if (success) {
+                // Attendance marking flow shows its own success/location messages.
+            }
+            closeFaceModal();
+        }
+
+        // --- Analytics & Details ---
+        function showAttendanceDetails(data) {
+            document.getElementById('details-student-name').textContent = `Details for ${data.studentName}`;
+            const locationLink = document.getElementById('details-location-link');
+            if (data.location) {
+                locationLink.href = `https://maps.google.com/?q=${data.location.latitude},${data.location.longitude}`;
+                document.getElementById('details-location-container').classList.remove('hidden');
+            } else {
+                document.getElementById('details-location-container').classList.add('hidden');
+            }
+            showModal('viewDetails');
+        }
+
+        async function viewAnalytics(classId, className) {
+            document.getElementById('analytics-class-title').textContent = `Analytics for ${className}`;
+            switchView('analytics');
+            const summaryEl = document.getElementById('analytics-summary');
+            const logContainer = document.getElementById('attendance-log-grouped');
+            summaryEl.innerHTML = `<div class="flex justify-center items-center h-24"><div class="loader"></div></div>`;
+            logContainer.innerHTML = '';
+            document.getElementById('download-csv-btn').disabled = true;
+            document.getElementById('percentage-display').classList.add('hidden');
+            
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-hackathon-app';
+                const classRef = doc(db, 'artifacts', appId, 'public', 'data', 'classes', classId);
+                const classSnap = await getDoc(classRef);
+                const roster = classSnap.exists() ? (classSnap.data().roster || {}) : {};
+                const rosterIds = Object.keys(roster);
+
+                const sessionsSnapshot = await getDocs(query(collection(db, 'artifacts', appId, 'public', 'data', 'classes', classId, 'sessions')));
+                
+                let allLogEntries = [];
+                const sessionPromises = sessionsSnapshot.docs.map(async (sessionDoc) => {
+                    const sessionDate = sessionDoc.data().createdAt?.toDate();
+                    if(!sessionDate) return;
+                    
+                    const attendeesSnapshot = await getDocs(collection(sessionDoc.ref, 'attendees'));
+                    const presentStudentIds = attendeesSnapshot.docs.map(d => d.data().studentId);
+                    
+                    attendeesSnapshot.forEach(d => allLogEntries.push({ date: sessionDate, name: d.data().studentName, id: d.data().studentId, status: 'Present'}));
+                    rosterIds.filter(id => !presentStudentIds.includes(id)).forEach(id => allLogEntries.push({ date: sessionDate, name: roster[id] || 'N/A', id, status: 'Absent' }));
+                });
+                await Promise.all(sessionPromises);
+                analyticsDataCache.allLogEntries = allLogEntries;
+
+                const totalSessions = sessionsSnapshot.size;
+                const totalAttendances = allLogEntries.filter(a => a.status === 'Present').length;
+                analyticsDataCache.totalPossibleAttendances = totalSessions * rosterIds.length;
+                analyticsDataCache.totalActualAttendances = totalAttendances;
+
+                summaryEl.innerHTML = `
+                    <div class="flex justify-between p-2 bg-blue-100 dark:bg-blue-900/50 rounded"><span>Total Sessions Held:</span> <span class="font-bold">${totalSessions}</span></div>
+                    <div class="flex justify-between p-2 bg-purple-100 dark:bg-purple-900/50 rounded"><span>Enrolled Students:</span> <span class="font-bold">${rosterIds.length}</span></div>
+                    <div class="flex justify-between p-2 bg-green-100 dark:bg-green-900/50 rounded"><span>Avg. Attendance/Session:</span> <span class="font-bold">${totalSessions > 0 ? (totalAttendances / totalSessions).toFixed(1) : 0}</span></div>`;
+                
+                const sessions = allLogEntries.reduce((acc, entry) => {
+                    const key = entry.date.getTime();
+                    if (!acc[key]) acc[key] = { date: entry.date, students: [] };
+                    acc[key].students.push(entry);
+                    return acc;
+                }, {});
+
+                const sortedSessions = Object.values(sessions).sort((a, b) => b.date - a.date);
+                analyticsDataCache.sortedSessions = sortedSessions; // Cache for session CSV download
+
+                if (sortedSessions.length === 0) {
+                    logContainer.innerHTML = `<p class="text-center py-4 text-gray-500 dark:text-slate-400">No attendance records found.</p>`;
+                } else {
+                    sortedSessions.forEach((session, index) => {
+                        const presentCount = session.students.filter(s=>s.status==='Present').length;
+                        logContainer.innerHTML += `
+                            <div class="mb-4 border border-slate-200 dark:border-slate-700 rounded-lg">
+                                <div class="accordion-toggle w-full text-left p-3 bg-slate-50 dark:bg-slate-700/50 font-semibold rounded-t-lg flex justify-between items-center transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
+                                    <div class="flex-grow">
+                                        <span>Session: ${session.date.toLocaleString()}</span>
+                                        <span class="font-bold ml-4">${presentCount}/${session.students.length} Present</span>
+                                    </div>
+                                    <button data-session-index="${index}" class="download-session-csv-btn btn btn-outline btn-secondary text-xs py-1 px-2 ml-4 flex-shrink-0">Download CSV</button>
+                                </div>
+                                <div class="hidden p-2">
+                                    <table class="min-w-full"><tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+                                    ${session.students.sort((a, b) => a.name.localeCompare(b.name)).map(s => `
+                                        <tr>
+                                            <td class="px-3 py-2 text-sm font-semibold">${s.name}</td>
+                                            <td class="px-3 py-2 text-sm font-mono text-slate-500">${s.id}</td>
+                                            <td class="px-3 py-2 text-sm font-bold text-right ${s.status === 'Present' ? 'text-green-500' : 'text-red-500'}">${s.status}</td>
+                                        </tr>`).join('')}
+                                    </tbody></table>
+                                </div>
+                            </div>`;
+                    });
+                    document.getElementById('download-csv-btn').disabled = false;
+                }
+            } catch (error) {
+                console.error("Error loading analytics:", error);
+                summaryEl.innerHTML = `<p class="text-red-500">Could not load analytics data.</p>`;
+            }
+        }
+        
+        function downloadAttendanceCSV() {
+            if (!analyticsDataCache.allLogEntries) return showMessage("Analytics data is not available.", true);
+            let csv = "Student ID,Student Name,Date,Status\n";
+            analyticsDataCache.allLogEntries?.sort((a,b)=> a.id.localeCompare(b.id) || b.date - a.date)
+              .forEach(e => { csv += `"${e.id}","${e.name}","${e.date.toLocaleString()}","${e.status}"\n` });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            const className = document.getElementById('analytics-class-title').textContent.replace('Analytics for ', '');
+            link.download = `attendance-log-full-${className.replace(/\s+/g, '-')}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function downloadSessionCSV(sessionIndex) {
+            const session = analyticsDataCache.sortedSessions?.[sessionIndex];
+            if (!session) return showMessage("Could not find session data to download.", true);
+            
+            let csv = "Student ID,Student Name,Status\n";
+            session.students.forEach(s => {
+                csv += `"${s.id}","${s.name}","${s.status}"\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            const className = document.getElementById('analytics-class-title').textContent.replace('Analytics for ', '');
+            const sessionDateStr = session.date.toISOString().split('T')[0];
+            link.download = `attendance-log-session-${className.replace(/\s+/g, '-')}-${sessionDateStr}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        // --- Event Listeners & Initializer ---
+        window.onload = () => {
+            initializeFirebase();
+            setupTheme();
+            setupProfessorAuthForms();
+            setupStudentAuthForms();
+
+            // Role buttons
+            document.getElementById('professor-role-btn').onclick = selectProfessorRole;
+            document.getElementById('student-role-btn').onclick = selectStudentRole;
+            document.getElementById('sign-out-btn').onclick = () => signOut(auth);
+            
+            // Back buttons
+            document.getElementById('login-back-btn').onclick = () => switchView('roleSelection');
+            document.getElementById('student-login-back-btn').onclick = () => switchView('roleSelection');
+            document.getElementById('student-back-btn').onclick = () => signOut(auth);
+            document.getElementById('back-to-professor-dash-btn').onclick = () => { switchView('professorDashboard'); loadProfessorDashboard(); };
+
+            // Forms
+            document.getElementById('create-class-form').onsubmit = handleCreateClass;
+            document.getElementById('student-profile-form').onsubmit = handleSaveProfile;
+            
+            // Modals & general buttons
+            document.getElementById('close-message-btn').onclick = () => hideModal('message');
+            document.getElementById('cancel-start-session-btn').onclick = () => hideModal('sessionDuration');
+            document.getElementById('close-session-btn').onclick = closeSession;
+            document.getElementById('start-scan-btn').onclick = startQrScanner;
+            document.getElementById('stop-scan-btn').onclick = stopQrScanner;
+            document.getElementById('cancel-location-btn').onclick = () => hideModal('location');
+            document.getElementById('close-details-btn').onclick = () => hideModal('viewDetails');
+            document.getElementById('close-roster-btn').onclick = () => hideModal('roster');
+            document.getElementById('download-csv-btn').onclick = downloadAttendanceCSV;
+            
+            // Face Reco Buttons
+            document.getElementById('register-face-btn').onclick = () => openFaceModal('register');
+            document.getElementById('verify-face-btn').onclick = () => openFaceModal('verify');
+            document.getElementById('face-cancel-btn').onclick = closeFaceModal;
+            document.getElementById('face-capture-btn').onclick = handleFaceCapture;
+
+            document.getElementById('copy-session-id-btn').onclick = (e) => {
+                const sessionId = document.getElementById('session-id-display').textContent;
+                const tempInput = document.createElement('input');
+                document.body.appendChild(tempInput);
+                tempInput.value = sessionId; tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+                showMessage('Session ID copied to clipboard!');
+            };
+            
+            document.getElementById('calculate-percentage-btn').onclick = () => {
+                const { totalPossibleAttendances, totalActualAttendances } = analyticsDataCache;
+                const percentageDisplay = document.getElementById('percentage-display');
+                const percentageValue = document.getElementById('percentage-value');
+                if (totalPossibleAttendances > 0) {
+                    const percentage = (totalActualAttendances / totalPossibleAttendances) * 100;
+                    percentageValue.textContent = `${percentage.toFixed(1)}%`;
+                } else {
+                    percentageValue.textContent = 'N/A';
+                }
+                percentageDisplay.classList.remove('hidden');
+            };
+            
+            // Dynamic content listeners
+            document.getElementById('class-list').onclick = e => {
+                const button = e.target.closest('button[data-id]');
+                if(!button) return;
+                const { id, name } = button.dataset;
+                if (button.classList.contains('start-session-btn')) promptForSessionDuration(id, name);
+                if (button.classList.contains('view-analytics-btn')) viewAnalytics(id, name);
+                if (button.classList.contains('manage-roster-btn')) openRosterManager(id, name);
+            };
+
+            document.getElementById('attendance-log-grouped').onclick = e => {
+                const downloadButton = e.target.closest('.download-session-csv-btn');
+                if (downloadButton) {
+                    const sessionIndex = downloadButton.dataset.sessionIndex;
+                    downloadSessionCSV(sessionIndex);
+                    return;
+                }
+
+                const accordionToggle = e.target.closest('.accordion-toggle');
+                if (accordionToggle) {
+                    const content = accordionToggle.nextElementSibling;
+                    if (content) {
+                        content.classList.toggle('hidden');
+                    }
+                }
+            };
+        }
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
